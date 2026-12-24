@@ -1,0 +1,60 @@
+name: Build APK
+
+on:
+  workflow_dispatch:
+  push:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Unzip project
+        run: unzip -o Walaa-Al-Balad-V8-Android-Source.zip -d src
+
+      - name: Enable Kotlin
+        working-directory: src
+        run: |
+          cat > build.gradle <<'EOF'
+          plugins {
+              id 'com.android.application' version '8.6.1' apply false
+              id 'org.jetbrains.kotlin.android' version '2.0.21' apply false
+          }
+          EOF
+          sed -i "/id 'com.android.application'/a\    id 'org.jetbrains.kotlin.android'" app/build.gradle
+          cat >> app/build.gradle <<'EOF'
+
+          android {
+              compileOptions {
+                  sourceCompatibility JavaVersion.VERSION_17
+                  targetCompatibility JavaVersion.VERSION_17
+              }
+              kotlinOptions {
+                  jvmTarget = '17'
+              }
+          }
+          EOF
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: gradle/actions/setup-gradle@v5
+        with:
+          gradle-version: '8.7'
+
+      - uses: android-actions/setup-android@v3
+
+      - run: sdkmanager 'platforms;android-35' 'build-tools;35.0.0'
+
+      - name: Build
+        working-directory: src
+        run: gradle --no-daemon assembleDebug
+
+      - uses: actions/upload-artifact@v6
+        with:
+          name: Walaa-APK
+          path: src/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
